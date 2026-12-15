@@ -1,0 +1,52 @@
+# Lumen — Pemutar Musik Super Ringan
+
+Pemutar musik web yang **elegan dan sangat ringan**: tanpa framework, tanpa build step, tanpa dependensi eksternal, dan sepenuhnya berjalan lokal di peramban (file audio tidak pernah diunggah ke server mana pun).
+
+## Fitur
+
+- **Ringan**: total ~15 KB (HTML + CSS + JS), langsung jalan saat dibuka.
+- **Elegan**: tema gelap kaca (glassmorphism), gradien ambient, animasi equalizer saat musik diputar.
+- **Putar file lokal**: tombol *File*, tombol *Folder*, atau seret & letakkan (drag & drop) ke jendela.
+- **Daftar putar**: daftar lagu, durasi, klik untuk memutar, tombol kosongkan.
+- **Kontrol lengkap**: putar/jeda, sebelumnya/berikutnya, acak (shuffle), mode ulang (mati / semua / satu).
+- **Progres & volume**: bilah geser pencarian, pengatur volume, bisu cepat.
+- **Pintasan keyboard**:
+  - `Spasi` putar / jeda
+  - `←` / `→` lagu sebelumnya / berikutnya
+  - `S` acak · `R` ulangi · `M` bisukan
+- **Responsif**: nyaman di ponsel maupun desktop.
+
+## Cara Menjalankan
+
+Tidak perlu instalasi apa pun:
+
+1. Buka file `index.html` langsung di peramban (dobel klik), atau
+2. Sajikan lewat server statis (opsional):
+
+   ```bash
+   python3 -m http.server 8000
+   # lalu buka http://localhost:8000
+   ```
+
+3. Klik **File** / **Folder**, atau seret file audio (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`, `.aac`, …) ke jendela.
+
+## Struktur Berkas
+
+```
+lumen-music-player/
+├── index.html   # struktur halaman
+├── style.css    # tema & tata letak
+├── app.js       # logika pemutar (vanilla JS)
+└── README.md
+```
+
+## Teknologi
+
+- HTML5 `<audio>` API
+- CSS modern (flexbox, glassmorphism, gradient, animasi)
+- JavaScript murni (ES6), tanpa library
+- `URL.createObjectURL` untuk memutar file lokal tanpa unggahan
+
+## Lisensi
+
+MIT — bebas dipakai, dimodifikasi, dan didistribusikan.

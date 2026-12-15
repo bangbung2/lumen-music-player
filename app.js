@@ -1,0 +1,257 @@
+/* Lumen — super lightweight music player. Zero dependencies, 100% local. */
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const audio = $("audio");
+
+  const el = {
+    art: $("art"), eq: $("eq"), artHint: $("artHint"),
+    title: $("npTitle"), sub: $("npSub"),
+    seek: $("seek"), cur: $("cur"), dur: $("dur"),
+    play: $("btnPlay"), iconPlay: $("iconPlay"), iconPause: $("iconPause"),
+    prev: $("btnPrev"), next: $("btnNext"),
+    shuffle: $("btnShuffle"), repeat: $("btnRepeat"), repeatBadge: $("repeatBadge"),
+    mute: $("btnMute"), iconVol: $("iconVol"), iconMute: $("iconMute"),
+    volume: $("volume"),
+    list: $("list"), count: $("plCount"), empty: $("empty"),
+    fileInput: $("fileInput"), folderInput: $("folderInput"),
+    btnFiles: $("btnFiles"), btnFolder: $("btnFolder"), btnClear: $("btnClear"),
+    overlay: $("dropOverlay"),
+  };
+
+  const palettes = [
+    ["#3a44a8", "#6d3fa8", "#2a6f86"],
+    ["#8a3a6d", "#a83a44", "#2a6f86"],
+    ["#2f6d5f", "#3a8a6d", "#6d8a3a"],
+    ["#7a4bdf", "#4b5bdf", "#9f7cff"],
+    ["#8f5a2f", "#a8763a", "#5f8a86"],
+    ["#3a5aa8", "#3a8aa8", "#7c8cff"],
+  ];
+
+  const state = {
+    tracks: [],          // { name, full, url, file, duration }
+    index: -1,
+    shuffle: false,
+    repeat: 0,           // 0 off · 1 all · 2 one
+    lastVolume: 0.8,
+  };
+
+  /* ---------- helpers ---------- */
+  const fmt = (s) => {
+    if (!isFinite(s) || s < 0) return "0:00";
+    const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+    return `${m}:${String(sec).padStart(2, "0")}`;
+  };
+  const prettyName = (file) => file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  const isAudio = (f) => (f.type && f.type.startsWith("audio/")) || /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|webm)$/i.test(f.name);
+
+  function setArt(i) {
+    const p = palettes[i % palettes.length];
+    el.art.style.background = `linear-gradient(135deg, ${p[0]}, ${p[1]} 48%, ${p[2]})`;
+  }
+
+  /* ---------- playlist ---------- */
+  async function addFiles(fileList) {
+    const files = Array.from(fileList).filter(isAudio);
+    if (!files.length) return;
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      let duration = 0;
+      try {
+        const probe = new Audio();
+        probe.preload = "metadata";
+        probe.src = url;
+        await new Promise((res) => {
+          probe.onloadedmetadata = res;
+          probe.onerror = res;
+          setTimeout(res, 1500);
+        });
+        duration = probe.duration || 0;
+      } catch { /* keep 0 */ }
+      state.tracks.push({ name: prettyName(file), full: file.name, url, file, duration });
+    }
+    render();
+    if (state.index === -1 && state.tracks.length) playAt(0);
+  }
+
+  function render() {
+    el.list.innerHTML = "";
+    state.tracks.forEach((t, i) => {
+      const li = document.createElement("li");
+      li.className = "item" + (i === state.index ? " active" : "");
+      li.innerHTML = `
+        <span class="num">${i === state.index ? "▶" : i + 1}</span>
+        <span class="name"></span>
+        <span class="dur">${t.duration ? fmt(t.duration) : "--:--"}</span>`;
+      li.querySelector(".name").textContent = t.name;
+      li.addEventListener("click", () => playAt(i));
+      el.list.appendChild(li);
+    });
+    el.count.textContent = `${state.tracks.length} lagu`;
+    el.empty.style.display = state.tracks.length ? "none" : "block";
+  }
+
+  function clearAll() {
+    audio.pause();
+    state.tracks.forEach((t) => URL.revokeObjectURL(t.url));
+    state.tracks = [];
+    state.index = -1;
+    render();
+    el.title.textContent = "Belum ada lagu";
+    el.sub.textContent = "Buka file audio atau seret ke jendela ini";
+    el.art.classList.remove("playing");
+    el.cur.textContent = "0:00"; el.dur.textContent = "0:00";
+    el.seek.value = 0; el.seek.style.setProperty("--fill", "0%");
+    setPlayIcon(false);
+  }
+
+  /* ---------- playback ---------- */
+  function playAt(i) {
+    if (i < 0 || i >= state.tracks.length) return;
+    state.index = i;
+    const t = state.tracks[i];
+    audio.src = t.url;
+    audio.play().catch(() => {});
+    el.title.textContent = t.name;
+    el.sub.textContent = `${t.full} · diputar lokal`;
+    setArt(i);
+    render();
+  }
+
+  function togglePlay() {
+    if (state.index === -1) {
+      if (state.tracks.length) playAt(0);
+      return;
+    }
+    if (audio.paused) audio.play().catch(() => {});
+    else audio.pause();
+  }
+
+  function next(auto = false) {
+    if (!state.tracks.length) return;
+    if (state.shuffle && state.tracks.length > 1) {
+      let n;
+      do { n = Math.floor(Math.random() * state.tracks.length); } while (n === state.index);
+      playAt(n);
+      return;
+    }
+    if (state.index + 1 < state.tracks.length) playAt(state.index + 1);
+    else if (state.repeat === 1) playAt(0);
+    else if (!auto) playAt(0);
+    else audio.pause();
+  }
+
+  function prev() {
+    if (!state.tracks.length) return;
+    if (audio.currentTime > 4) { audio.currentTime = 0; return; }
+    playAt(state.index > 0 ? state.index - 1 : state.tracks.length - 1);
+  }
+
+  function setPlayIcon(playing) {
+    el.iconPlay.hidden = playing;
+    el.iconPause.hidden = !playing;
+    el.art.classList.toggle("playing", playing);
+  }
+
+  /* ---------- events: audio ---------- */
+  audio.addEventListener("play", () => setPlayIcon(true));
+  audio.addEventListener("pause", () => setPlayIcon(false));
+  audio.addEventListener("loadedmetadata", () => {
+    el.dur.textContent = fmt(audio.duration);
+    if (state.tracks[state.index]) state.tracks[state.index].duration = audio.duration || 0;
+    render();
+  });
+  audio.addEventListener("timeupdate", () => {
+    if (!isFinite(audio.duration) || audio.duration === 0) return;
+    const pct = (audio.currentTime / audio.duration) * 100;
+    el.seek.value = Math.round(pct * 10);
+    el.seek.style.setProperty("--fill", pct + "%");
+    el.cur.textContent = fmt(audio.currentTime);
+  });
+  audio.addEventListener("ended", () => {
+    if (state.repeat === 2) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+    next(true);
+  });
+
+  /* ---------- controls ---------- */
+  el.play.addEventListener("click", togglePlay);
+  el.next.addEventListener("click", () => next());
+  el.prev.addEventListener("click", prev);
+
+  el.shuffle.addEventListener("click", () => {
+    state.shuffle = !state.shuffle;
+    el.shuffle.classList.toggle("on", state.shuffle);
+  });
+
+  el.repeat.addEventListener("click", () => {
+    state.repeat = (state.repeat + 1) % 3;
+    el.repeat.classList.toggle("on", state.repeat > 0);
+    el.repeatBadge.hidden = state.repeat !== 2;
+    el.repeat.title = ["Ulangi: mati (R)", "Ulangi: semua (R)", "Ulangi: satu (R)"][state.repeat];
+  });
+
+  el.seek.addEventListener("input", () => {
+    if (!isFinite(audio.duration)) return;
+    audio.currentTime = (el.seek.value / 1000) * audio.duration;
+  });
+
+  el.volume.addEventListener("input", () => {
+    audio.volume = el.volume.value / 100;
+    audio.muted = false;
+    el.iconVol.hidden = audio.volume === 0;
+    el.iconMute.hidden = audio.volume !== 0;
+    if (audio.volume > 0) state.lastVolume = audio.volume;
+    el.volume.style.setProperty("--fill", el.volume.value + "%");
+  });
+
+  el.mute.addEventListener("click", () => {
+    if (audio.volume > 0) { state.lastVolume = audio.volume; audio.volume = 0; }
+    else audio.volume = state.lastVolume || 0.8;
+    el.volume.value = Math.round(audio.volume * 100);
+    el.iconVol.hidden = audio.volume === 0;
+    el.iconMute.hidden = audio.volume !== 0;
+    el.volume.style.setProperty("--fill", el.volume.value + "%");
+  });
+
+  /* ---------- file picking ---------- */
+  el.btnFiles.addEventListener("click", () => el.fileInput.click());
+  el.btnFolder.addEventListener("click", () => el.folderInput.click());
+  el.fileInput.addEventListener("change", () => { addFiles(el.fileInput.files); el.fileInput.value = ""; });
+  el.folderInput.addEventListener("change", () => { addFiles(el.folderInput.files); el.folderInput.value = ""; });
+  el.btnClear.addEventListener("click", clearAll);
+
+  /* ---------- drag & drop ---------- */
+  let dragDepth = 0;
+  window.addEventListener("dragenter", (e) => {
+    e.preventDefault(); dragDepth++;
+    el.overlay.classList.add("show");
+  });
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("dragleave", (e) => {
+    e.preventDefault(); dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) el.overlay.classList.remove("show");
+  });
+  window.addEventListener("drop", (e) => {
+    e.preventDefault(); dragDepth = 0;
+    el.overlay.classList.remove("show");
+    if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+  });
+
+  /* ---------- keyboard ---------- */
+  window.addEventListener("keydown", (e) => {
+    if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+    switch (e.code) {
+      case "Space": e.preventDefault(); togglePlay(); break;
+      case "ArrowRight": next(); break;
+      case "ArrowLeft": prev(); break;
+      case "KeyS": el.shuffle.click(); break;
+      case "KeyR": el.repeat.click(); break;
+      case "KeyM": el.mute.click(); break;
+    }
+  });
+
+  /* init */
+  audio.volume = el.volume.value / 100;
+  el.volume.style.setProperty("--fill", el.volume.value + "%");
+})();
