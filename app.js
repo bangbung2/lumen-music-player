@@ -94,7 +94,7 @@
 
   function clearAll() {
     audio.pause();
-    state.tracks.forEach((t) => URL.revokeObjectURL(t.url));
+    state.tracks.forEach((t) => { if (t.url && t.url.indexOf("blob:") === 0) URL.revokeObjectURL(t.url); });
     state.tracks = [];
     state.index = -1;
     render();
@@ -215,11 +215,33 @@
   });
 
   /* ---------- file picking ---------- */
-  el.btnFiles.addEventListener("click", () => el.fileInput.click());
+  const native = typeof window.LumenNative !== "undefined";
+  if (native) el.btnFolder.style.display = "none";
+  el.btnFiles.addEventListener("click", () => {
+    if (native) { try { LumenNative.pickAudio(); } catch (e) { /* noop */ } return; }
+    el.fileInput.click();
+  });
   el.btnFolder.addEventListener("click", () => el.folderInput.click());
   el.fileInput.addEventListener("change", () => { addFiles(el.fileInput.files); el.fileInput.value = ""; });
   el.folderInput.addEventListener("change", () => { addFiles(el.folderInput.files); el.folderInput.value = ""; });
-  el.btnClear.addEventListener("click", clearAll);
+  el.btnClear.addEventListener("click", () => {
+    if (native) { try { LumenNative.clearCache(); } catch (e) { /* noop */ } }
+    clearAll();
+  });
+
+  /* Android WebView bridge: lagu dipilih lewat pemilih file sistem, lalu dikirim ke sini */
+  window.lumenOnPicked = (arr) => {
+    if (!Array.isArray(arr) || !arr.length) return;
+    arr.forEach((f) => state.tracks.push({
+      name: f.name || "Lagu",
+      full: f.name || "Lagu",
+      url: "file://" + f.path,
+      file: null,
+      duration: (f.durationMs || 0) / 1000,
+    }));
+    render();
+    if (state.index === -1 && state.tracks.length) playAt(0);
+  };
 
   /* ---------- drag & drop ---------- */
   let dragDepth = 0;

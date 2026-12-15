@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<title>Lumen — Pemutar Musik Ringan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true">
+  <span class="orb orb-a"></span>
+  <span class="orb orb-b"></span>
+  <span class="orb orb-c"></span>
+</div>
+
+<main class="shell">
+  <header class="brand">
+    <div class="logo" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div>
+      <h1>Lumen</h1>
+      <p>Pemutar musik super ringan · tanpa akun · offline</p>
+    </div>
+  </header>
+
+  <section class="card now-playing" id="card">
+    <div class="art" id="art">
+      <div class="eq" id="eq" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="art-hint" id="artHint">♪</div>
+    </div>
+
+    <div class="meta">
+      <div class="title" id="npTitle">Belum ada lagu</div>
+      <div class="sub" id="npSub">Buka file audio atau seret ke jendela ini</div>
+    </div>
+
+    <div class="progress">
+      <span class="time" id="cur">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Progres putar">
+      <span class="time" id="dur">0:00</span>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="btnShuffle" title="Acak (S)" aria-label="Acak">
+        <svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn" id="btnPrev" title="Sebelumnya (←)" aria-label="Sebelumnya">
+        <svg viewBox="0 0 24 24"><path d="M6 5v14M19 5v14l-11-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn play" id="btnPlay" title="Putar / Jeda (Spasi)" aria-label="Putar atau jeda">
+        <svg id="iconPlay" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>
+        <svg id="iconPause" viewBox="0 0 24 24" hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+      </button>
+      <button class="btn" id="btnNext" title="Berikutnya (→)" aria-label="Berikutnya">
+        <svg viewBox="0 0 24 24"><path d="M18 5v14M5 5v14l11-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn" id="btnRepeat" title="Ulangi (R)" aria-label="Ulangi">
+        <svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="repeat-badge" id="repeatBadge" hidden>1</span>
+      </button>
+    </div>
+
+    <div class="volume">
+      <button class="btn small" id="btnMute" title="Bisukan (M)" aria-label="Bisukan">
+        <svg id="iconVol" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg id="iconMute" viewBox="0 0 24 24" hidden><path d="M11 5L6 9H3v6h3l5 4zM16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <input type="range" id="volume" min="0" max="100" value="80" aria-label="Volume">
+    </div>
+  </section>
+
+  <section class="card playlist">
+    <div class="pl-head">
+      <div class="pl-title">Daftar Putar <span class="count" id="plCount">0 lagu</span></div>
+      <div class="pl-actions">
+        <button class="chip" id="btnFiles">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          File
+        </button>
+        <button class="chip" id="btnFolder">
+          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          Folder
+        </button>
+        <button class="chip danger" id="btnClear">Kosongkan</button>
+      </div>
+    </div>
+    <ul class="list" id="list"></ul>
+    <div class="empty" id="empty">
+      <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16.5" cy="15" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      <p>Seret file audio ke sini,<br>atau pakai tombol <b>File</b> / <b>Folder</b>.</p>
+      <p class="keys">Kiat: Spasi putar/jeda · ← → lagu · S acak · R ulangi · M bisu</p>
+    </div>
+  </section>
+
+  <footer class="foot">Lumen · ~15 KB total · 100% lokal di peramban Anda</footer>
+</main>
+
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-box">
+    <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Lepaskan file audio untuk menambahkan</span>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="audio/*" multiple hidden>
+<input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+<audio id="audio" preload="metadata"></audio>
+
+<script src="app.js"></script>
+</body>
+</html>

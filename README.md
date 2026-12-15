@@ -47,6 +47,19 @@ lumen-music-player/
 - JavaScript murni (ES6), tanpa library
 - `URL.createObjectURL` untuk memutar file lokal tanpa unggahan
 
+## Versi Android (APK)
+
+Folder [`android/`](android/) berisi proyek WebView yang membungkus aplikasi ini menjadi APK:
+
+```bash
+cd android
+gradle assembleDebug
+# hasil: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+- MinSdk 24 (Android 7.0), tanpa izin internet, lagu diputar offline.
+- Detail build & instalasi: [`android/README.md`](android/README.md).
+
 ## Lisensi
 
 MIT — bebas dipakai, dimodifikasi, dan didistribusikan.
