@@ -181,6 +181,16 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .item .name { flex: 1; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item .dur { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .item.active .name { color: #cdd6ff; }
+.item .del {
+  flex: none;
+  width: 26px; height: 26px;
+  border: none; border-radius: 50%;
+  background: transparent; color: var(--muted);
+  font-size: 16px; line-height: 1;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.item .del:hover { color: var(--danger); background: rgba(240, 120, 138, .14); }
 
 .empty { text-align: center; color: var(--muted); padding: 26px 10px; font-size: 13px; line-height: 1.7; }
 .empty svg { width: 40px; height: 40px; opacity: .4; margin-bottom: 10px; }

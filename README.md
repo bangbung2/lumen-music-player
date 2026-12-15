@@ -10,6 +10,7 @@ Pemutar musik web yang **elegan dan sangat ringan**: tanpa framework, tanpa buil
 - **Daftar putar**: daftar lagu, durasi, klik untuk memutar, tombol kosongkan.
 - **Kontrol lengkap**: putar/jeda, sebelumnya/berikutnya, acak (shuffle), mode ulang (mati / semua / satu).
 - **Progres & volume**: bilah geser pencarian, pengatur volume, bisu cepat.
+- **Kelola daftar**: hapus satu lagu lewat tombol ×, atau kosongkan semua; keduanya lewat dialog konfirmasi.
 - **Pintasan keyboard**:
   - `Spasi` putar / jeda
   - `←` / `→` lagu sebelumnya / berikutnya

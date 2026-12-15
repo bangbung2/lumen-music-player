@@ -17,14 +17,17 @@ Prasyarat: JDK 11+, Android SDK (platform `android-33`, build-tools `33.0.2`), G
 
 ```bash
 cd android
-gradle assembleDebug
+gradle assembleDebug    # APK debug (kunci debug bawaan)
+gradle assembleRelease  # APK release bertanda tangan keystore
 ```
 
-Output APK debug (ditandatangani kunci debug bawaan, langsung bisa diinstal):
+Output:
 
-```
-android/app/build/outputs/apk/debug/app-debug.apk
-```
+- Debug: `app/build/outputs/apk/debug/app-debug.apk`
+- Release: `app/build/outputs/apk/release/app-release.apk`
+
+Konfigurasi tanda tangan release ada di `keystore.properties` (pengaturan lokal, **tidak** di git):
+`storeFile`, `storePassword`, `keyAlias`, `keyPassword`; file `.jks` juga diabaikan lewat `.gitignore`.
 
 ## Spesifikasi
 

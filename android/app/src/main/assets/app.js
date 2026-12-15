@@ -83,13 +83,29 @@
       li.innerHTML = `
         <span class="num">${i === state.index ? "▶" : i + 1}</span>
         <span class="name"></span>
-        <span class="dur">${t.duration ? fmt(t.duration) : "--:--"}</span>`;
+        <span class="dur">${t.duration ? fmt(t.duration) : "--:--"}</span>
+        <button class="del" title="Hapus lagu ini" aria-label="Hapus">×</button>`;
       li.querySelector(".name").textContent = t.name;
       li.addEventListener("click", () => playAt(i));
+      li.querySelector(".del").addEventListener("click", (e) => {
+        e.stopPropagation();
+        removeTrack(i);
+      });
       el.list.appendChild(li);
     });
     el.count.textContent = `${state.tracks.length} lagu`;
     el.empty.style.display = state.tracks.length ? "none" : "block";
+  }
+
+  function resetPlayerUI() {
+    el.title.textContent = "Belum ada lagu";
+    el.sub.textContent = "Buka file audio atau seret ke jendela ini";
+    el.art.classList.remove("playing");
+    el.cur.textContent = "0:00";
+    el.dur.textContent = "0:00";
+    el.seek.value = 0;
+    el.seek.style.setProperty("--fill", "0%");
+    setPlayIcon(false);
   }
 
   function clearAll() {
@@ -98,12 +114,29 @@
     state.tracks = [];
     state.index = -1;
     render();
-    el.title.textContent = "Belum ada lagu";
-    el.sub.textContent = "Buka file audio atau seret ke jendela ini";
-    el.art.classList.remove("playing");
-    el.cur.textContent = "0:00"; el.dur.textContent = "0:00";
-    el.seek.value = 0; el.seek.style.setProperty("--fill", "0%");
-    setPlayIcon(false);
+    resetPlayerUI();
+  }
+
+  function removeTrack(i) {
+    const t = state.tracks[i];
+    if (!t) return;
+    if (!window.confirm(`Hapus "${t.name}" dari daftar putar?`)) return;
+    if (t.url && t.url.indexOf("blob:") === 0) URL.revokeObjectURL(t.url);
+    audio.pause();
+    state.tracks.splice(i, 1);
+    if (!state.tracks.length) {
+      state.index = -1;
+      render();
+      resetPlayerUI();
+    } else if (i < state.index) {
+      state.index--;
+      render();
+    } else if (i === state.index) {
+      state.index = Math.min(state.index, state.tracks.length - 1);
+      playAt(state.index);
+    } else {
+      render();
+    }
   }
 
   /* ---------- playback ---------- */
@@ -225,6 +258,8 @@
   el.fileInput.addEventListener("change", () => { addFiles(el.fileInput.files); el.fileInput.value = ""; });
   el.folderInput.addEventListener("change", () => { addFiles(el.folderInput.files); el.folderInput.value = ""; });
   el.btnClear.addEventListener("click", () => {
+    if (!state.tracks.length) return;
+    if (!window.confirm(`Kosongkan ${state.tracks.length} lagu dari daftar putar?`)) return;
     if (native) { try { LumenNative.clearCache(); } catch (e) { /* noop */ } }
     clearAll();
   });
