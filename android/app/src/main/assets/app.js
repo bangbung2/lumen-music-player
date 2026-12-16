@@ -35,6 +35,8 @@
     shuffle: false,
     repeat: 0,           // 0 off · 1 all · 2 one
     lastVolume: 0.8,
+    drag: null,          // status tahan-geser urutan
+    justDragged: false,  // cegah klik play setelah selesai geser
   };
 
   /* ---------- helpers ---------- */
@@ -80,21 +82,110 @@
     state.tracks.forEach((t, i) => {
       const li = document.createElement("li");
       li.className = "item" + (i === state.index ? " active" : "");
+      li.dataset.index = i;
       li.innerHTML = `
         <span class="num">${i === state.index ? "▶" : i + 1}</span>
         <span class="name"></span>
         <span class="dur">${t.duration ? fmt(t.duration) : "--:--"}</span>
+        <span class="grip" aria-hidden="true">⠿</span>
         <button class="del" title="Hapus lagu ini" aria-label="Hapus">×</button>`;
       li.querySelector(".name").textContent = t.name;
-      li.addEventListener("click", () => playAt(i));
-      li.querySelector(".del").addEventListener("click", (e) => {
-        e.stopPropagation();
-        removeTrack(i);
+      li.addEventListener("click", () => {
+        if (state.justDragged) { state.justDragged = false; return; }
+        playAt(i);
       });
+      const del = li.querySelector(".del");
+      del.addEventListener("click", (e) => { e.stopPropagation(); removeTrack(i); });
+      del.addEventListener("pointerdown", (e) => e.stopPropagation());
+      attachRowDrag(li, i);
       el.list.appendChild(li);
     });
     el.count.textContent = `${state.tracks.length} lagu`;
     el.empty.style.display = state.tracks.length ? "none" : "block";
+  }
+
+  /* ---------- tahan-geser untuk mengubah urutan ---------- */
+  function clearDragIndicators() {
+    el.list.querySelectorAll(".drop-before, .drop-after").forEach((n) =>
+      n.classList.remove("drop-before", "drop-after"));
+  }
+
+  function attachRowDrag(li, i) {
+    let timer = null;
+    let moved = false;
+    let pointerId = null;
+
+    const cleanupMove = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    const onMove = (e) => {
+      if (!state.drag || state.drag.from !== i) return;
+      if (Math.hypot(e.clientX - state.drag.x0, e.clientY - state.drag.y0) > 10) moved = true;
+    };
+    const onUp = () => {
+      clearTimeout(timer);
+      cleanupMove();
+      if (moved) state.justDragged = true;
+      state.drag = null;
+    };
+
+    li.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      pointerId = e.pointerId;
+      moved = false;
+      state.drag = { from: i, row: li, pointerId, x0: e.clientX, y0: e.clientY, to: null };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      timer = setTimeout(() => startDrag(e), 360);
+    });
+    li.addEventListener("pointermove", (e) => {
+      if (!state.drag || state.drag.row !== li || state.drag.to === null) return;
+      const rows = [...el.list.children];
+      let target = state.drag.from;
+      let before = true;
+      rows.forEach((row, idx) => {
+        if (row === li) return;
+        const r = row.getBoundingClientRect();
+        if (e.clientY < r.top + r.height / 2) { target = idx; before = true; }
+        else { target = idx + 1; before = false; }
+      });
+      state.drag.to = target;
+      state.drag.before = before;
+      clearDragIndicators();
+      const showRow = rows[Math.min(target, rows.length - 1)];
+      if (showRow && showRow !== li) showRow.classList.add(before ? "drop-before" : "drop-after");
+    });
+    li.addEventListener("pointerup", () => endDrag());
+    li.addEventListener("pointercancel", () => endDrag());
+
+    function startDrag(e) {
+      if (!state.drag || state.drag.row !== li) return;
+      try { li.setPointerCapture(pointerId); } catch { /* tidak didukung */ }
+      li.classList.add("dragging");
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
+
+    function endDrag() {
+      clearTimeout(timer);
+      cleanupMove();
+      clearDragIndicators();
+      li.classList.remove("dragging");
+      const d = state.drag;
+      state.drag = null;
+      if (!d || d.to === null || d.to === d.from) return;
+      const to = Math.max(0, Math.min(state.tracks.length - 1, d.to));
+      if (to === d.from) return;
+      const [movedTrack] = state.tracks.splice(d.from, 1);
+      state.tracks.splice(to, 0, movedTrack);
+      if (state.index === d.from) state.index = to;
+      else if (d.from < state.index && state.index <= to) state.index -= 1;
+      else if (to <= state.index && state.index < d.from) state.index += 1;
+      state.justDragged = true;
+      render();
+    }
   }
 
   function resetPlayerUI() {
