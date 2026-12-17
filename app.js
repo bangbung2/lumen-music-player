@@ -35,9 +35,8 @@
     shuffle: false,
     repeat: 0,           // 0 off · 1 all · 2 one
     lastVolume: 0.8,
-    drag: null,          // status tahan-geser urutan
-    justDragged: false,  // cegah klik play setelah selesai geser
   };
+  const native = typeof window.LumenNative !== "undefined";
 
   /* ---------- helpers ---------- */
   const fmt = (s) => {
@@ -82,110 +81,76 @@
     state.tracks.forEach((t, i) => {
       const li = document.createElement("li");
       li.className = "item" + (i === state.index ? " active" : "");
-      li.dataset.index = i;
       li.innerHTML = `
         <span class="num">${i === state.index ? "▶" : i + 1}</span>
         <span class="name"></span>
         <span class="dur">${t.duration ? fmt(t.duration) : "--:--"}</span>
-        <span class="grip" aria-hidden="true">⠿</span>
+        <button class="pos" title="Pindahkan ke urutan nomor" aria-label="Pindahkan urutan">#</button>
         <button class="del" title="Hapus lagu ini" aria-label="Hapus">×</button>`;
       li.querySelector(".name").textContent = t.name;
-      li.addEventListener("click", () => {
-        if (state.justDragged) { state.justDragged = false; return; }
-        playAt(i);
+      li.addEventListener("click", () => playAt(i));
+      li.querySelector(".pos").addEventListener("click", (e) => {
+        e.stopPropagation();
+        askMove(i);
       });
-      const del = li.querySelector(".del");
-      del.addEventListener("click", (e) => { e.stopPropagation(); removeTrack(i); });
-      del.addEventListener("pointerdown", (e) => e.stopPropagation());
-      attachRowDrag(li, i);
+      li.querySelector(".del").addEventListener("click", (e) => {
+        e.stopPropagation();
+        removeTrack(i);
+      });
       el.list.appendChild(li);
     });
     el.count.textContent = `${state.tracks.length} lagu`;
     el.empty.style.display = state.tracks.length ? "none" : "block";
   }
 
-  /* ---------- tahan-geser untuk mengubah urutan ---------- */
-  function clearDragIndicators() {
-    el.list.querySelectorAll(".drop-before, .drop-after").forEach((n) =>
-      n.classList.remove("drop-before", "drop-after"));
+  /* ---------- simpan / pulihkan daftar (APK) ---------- */
+  function saveCurrent() {
+    if (!native) return;
+    try {
+      const arr = state.tracks.map((t) => ({
+        name: t.name,
+        path: (t.url || "").replace(/^file:\/\//, ""),
+        durationMs: Math.round((t.duration || 0) * 1000),
+      }));
+      LumenNative.savePlaylist(JSON.stringify(arr));
+    } catch (e) { /* tidak tersedia di web */ }
   }
 
-  function attachRowDrag(li, i) {
-    let timer = null;
-    let moved = false;
-    let pointerId = null;
+  window.lumenRestore = (arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((f) => state.tracks.push({
+      name: f.name || "Lagu",
+      full: f.name || "Lagu",
+      url: "file://" + f.path,
+      file: null,
+      duration: (f.durationMs || 0) / 1000,
+    }));
+    render();
+  };
 
-    const cleanupMove = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-    const onMove = (e) => {
-      if (!state.drag || state.drag.from !== i) return;
-      if (Math.hypot(e.clientX - state.drag.x0, e.clientY - state.drag.y0) > 10) moved = true;
-    };
-    const onUp = () => {
-      clearTimeout(timer);
-      cleanupMove();
-      if (moved) state.justDragged = true;
-      state.drag = null;
-    };
-
-    li.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      pointerId = e.pointerId;
-      moved = false;
-      state.drag = { from: i, row: li, pointerId, x0: e.clientX, y0: e.clientY, to: null };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
-      timer = setTimeout(() => startDrag(e), 360);
-    });
-    li.addEventListener("pointermove", (e) => {
-      if (!state.drag || state.drag.row !== li || state.drag.to === null) return;
-      const rows = [...el.list.children];
-      let target = state.drag.from;
-      let before = true;
-      rows.forEach((row, idx) => {
-        if (row === li) return;
-        const r = row.getBoundingClientRect();
-        if (e.clientY < r.top + r.height / 2) { target = idx; before = true; }
-        else { target = idx + 1; before = false; }
-      });
-      state.drag.to = target;
-      state.drag.before = before;
-      clearDragIndicators();
-      const showRow = rows[Math.min(target, rows.length - 1)];
-      if (showRow && showRow !== li) showRow.classList.add(before ? "drop-before" : "drop-after");
-    });
-    li.addEventListener("pointerup", () => endDrag());
-    li.addEventListener("pointercancel", () => endDrag());
-
-    function startDrag(e) {
-      if (!state.drag || state.drag.row !== li) return;
-      try { li.setPointerCapture(pointerId); } catch { /* tidak didukung */ }
-      li.classList.add("dragging");
-      if (navigator.vibrate) navigator.vibrate(12);
+  /* ---------- pindahkan ke nomor urut tertentu ---------- */
+  function askMove(i) {
+    const n = state.tracks.length;
+    if (n < 2) { window.alert("Daftar belum punya cukup lagu untuk dipindah."); return; }
+    const ans = window.prompt(`Jadikan "${state.tracks[i].name}" sebagai lagu ke berapa? (1–${n})`, String(i + 1));
+    if (ans === null) return;
+    const target = parseInt(String(ans).trim(), 10);
+    if (!Number.isInteger(target) || target < 1 || target > n) {
+      window.alert(`Masukkan nomor urut 1 sampai ${n}.`);
+      return;
     }
+    moveTo(i, target - 1);
+  }
 
-    function endDrag() {
-      clearTimeout(timer);
-      cleanupMove();
-      clearDragIndicators();
-      li.classList.remove("dragging");
-      const d = state.drag;
-      state.drag = null;
-      if (!d || d.to === null || d.to === d.from) return;
-      const to = Math.max(0, Math.min(state.tracks.length - 1, d.to));
-      if (to === d.from) return;
-      const [movedTrack] = state.tracks.splice(d.from, 1);
-      state.tracks.splice(to, 0, movedTrack);
-      if (state.index === d.from) state.index = to;
-      else if (d.from < state.index && state.index <= to) state.index -= 1;
-      else if (to <= state.index && state.index < d.from) state.index += 1;
-      state.justDragged = true;
-      render();
-    }
+  function moveTo(i, to) {
+    if (to === i) return;
+    const [moved] = state.tracks.splice(i, 1);
+    state.tracks.splice(to, 0, moved);
+    if (state.index === i) state.index = to;
+    else if (i < state.index && state.index <= to) state.index -= 1;
+    else if (to <= state.index && state.index < i) state.index += 1;
+    render();
+    saveCurrent();
   }
 
   function resetPlayerUI() {
@@ -206,6 +171,7 @@
     state.index = -1;
     render();
     resetPlayerUI();
+    saveCurrent();
   }
 
   function removeTrack(i) {
@@ -213,6 +179,9 @@
     if (!t) return;
     if (!window.confirm(`Hapus "${t.name}" dari daftar putar?`)) return;
     if (t.url && t.url.indexOf("blob:") === 0) URL.revokeObjectURL(t.url);
+    if (native && t.file === null && t.url && t.url.indexOf("file://") === 0) {
+      try { LumenNative.removeFile(t.url.replace(/^file:\/\//, "")); } catch (e) { /* noop */ }
+    }
     audio.pause();
     state.tracks.splice(i, 1);
     if (!state.tracks.length) {
@@ -228,6 +197,7 @@
     } else {
       render();
     }
+    saveCurrent();
   }
 
   /* ---------- playback ---------- */
@@ -339,7 +309,6 @@
   });
 
   /* ---------- file picking ---------- */
-  const native = typeof window.LumenNative !== "undefined";
   if (native) el.btnFolder.style.display = "none";
   el.btnFiles.addEventListener("click", () => {
     if (native) { try { LumenNative.pickAudio(); } catch (e) { /* noop */ } return; }
@@ -366,6 +335,7 @@
       duration: (f.durationMs || 0) / 1000,
     }));
     render();
+    saveCurrent();
     if (state.index === -1 && state.tracks.length) playAt(0);
   };
 
@@ -399,7 +369,13 @@
     }
   });
 
-  /* init */
+  /* init: pulihkan daftar tersimpan di APK, lalu pasang volume */
+  if (native) {
+    try {
+      const raw = LumenNative.loadPlaylist();
+      if (raw) lumenRestore(JSON.parse(raw));
+    } catch (e) { /* belum ada daftar tersimpan */ }
+  }
   audio.volume = el.volume.value / 100;
   el.volume.style.setProperty("--fill", el.volume.value + "%");
 })();

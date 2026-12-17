@@ -4,17 +4,20 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.EditText;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -31,11 +34,13 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
 
     private WebView web;
+    private SharedPreferences prefs;
     private static final int REQ_PICK = 101;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("lumen", MODE_PRIVATE);
         web = new WebView(this);
 
         WebSettings s = web.getSettings();
@@ -54,6 +59,32 @@ public class MainActivity extends Activity {
                         .setMessage(message)
                         .setCancelable(false)
                         .setPositiveButton("Ya", (d, w) -> result.confirm())
+                        .setNegativeButton("Batal", (d, w) -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setCancelable(false)
+                        .setPositiveButton("OK", (d, w) -> result.confirm())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String message,
+                                      String defaultValue, final JsPromptResult result) {
+                final EditText input = new EditText(MainActivity.this);
+                input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                if (defaultValue != null) input.setText(defaultValue);
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setView(input)
+                        .setCancelable(false)
+                        .setPositiveButton("OK", (d, w) -> result.confirm(input.getText().toString()))
                         .setNegativeButton("Batal", (d, w) -> result.cancel())
                         .show();
                 return true;
@@ -93,12 +124,35 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String loadPlaylist() {
+            return prefs.getString("playlist", "[]");
+        }
+
+        @JavascriptInterface
+        public void savePlaylist(String json) {
+            runOnUiThread(() -> prefs.edit()
+                    .putString("playlist", json == null ? "[]" : json)
+                    .apply());
+        }
+
+        @JavascriptInterface
+        public void removeFile(String path) {
+            runOnUiThread(() -> {
+                if (path != null) {
+                    File f = new File(path);
+                    if (f.exists()) f.delete();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void clearCache() {
             runOnUiThread(() -> {
                 File dir = new File(getFilesDir(), "lumen");
                 if (dir.exists() && dir.listFiles() != null) {
                     for (File f : dir.listFiles()) f.delete();
                 }
+                prefs.edit().remove("playlist").apply();
             });
         }
     }

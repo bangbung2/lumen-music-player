@@ -10,7 +10,8 @@ Pemutar musik web yang **elegan dan sangat ringan**: tanpa framework, tanpa buil
 - **Daftar putar**: daftar lagu, durasi, klik untuk memutar, tombol kosongkan.
 - **Kontrol lengkap**: putar/jeda, sebelumnya/berikutnya, acak (shuffle), mode ulang (mati / semua / satu).
 - **Progres & volume**: bilah geser pencarian, pengatur volume, bisu cepat.
-- **Kelola daftar**: tahan lagu lalu geser untuk mengubah urutan, hapus satu lagu lewat tombol ×, atau kosongkan semua; aksi hapus/kosongkan lewat dialog konfirmasi.
+- **Kelola daftar**: tombol `#` pada lagu untuk memindahkannya ke nomor urut tertentu, hapus satu lagu lewat tombol ×, atau kosongkan semua; aksi hapus/kosongkan lewat dialog konfirmasi.
+- **Tersimpan di APK**: daftar putar dan urutannya diingat saat aplikasi ditutup dan dibuka kembali (versi web disimpan sementara di memori).
 - **Pintasan keyboard**:
   - `Spasi` putar / jeda
   - `←` / `→` lagu sebelumnya / berikutnya

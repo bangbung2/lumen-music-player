@@ -8,6 +8,8 @@ aplikasi, sehingga pemutaran tetap **100% offline**.
 
 - Tombol **File** membuka pemilih audio sistem (bisa pilih banyak sekaligus).
 - Lagu disalin ke folder privat aplikasi; tombol **Kosongkan** membersihkan cache lagu.
+- Daftar putar + urutannya disimpan di `SharedPreferences`, jadi daftar tetap ada setelah aplikasi ditutup.
+- Tombol `#` di tiap lagu memunculkan dialog nomor untuk memindahkan urutan lagu tersebut.
 - Layar tetap menyala selama pemutaran, tombol kembali navigasi ke dalam halaman.
 - Tanpa izin `INTERNET` — tidak ada jaringan yang dipakai.
 
