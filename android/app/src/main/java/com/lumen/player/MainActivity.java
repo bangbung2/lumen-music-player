@@ -94,7 +94,32 @@ public class MainActivity extends Activity {
         web.setKeepScreenOn(true);
 
         setContentView(web);
-        web.loadUrl("file:///android_asset/index.html");
+        try {
+            web.loadUrl("file:///android_asset/index.html");
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void safeEval(String js) {
+        if (web == null || js == null) return;
+        try {
+            web.evaluateJavascript(js, null);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            try {
+                web.removeJavascriptInterface("LumenNative");
+                web.stopLoading();
+                web.destroy();
+            } catch (Exception ignored) {
+            }
+            web = null;
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -177,10 +202,9 @@ public class MainActivity extends Activity {
                 JSONObject o = ingest(data.getData(), dir, idx++);
                 if (o != null) out.put(o);
             }
-            web.evaluateJavascript(
-                    "window.lumenOnPicked && window.lumenOnPicked(" + out.toString() + ");", null);
+            safeEval("window.lumenOnPicked && window.lumenOnPicked(" + out.toString() + ");");
         } catch (Exception e) {
-            web.evaluateJavascript("window.lumenOnPicked && window.lumenOnPicked([]);", null);
+            safeEval("window.lumenOnPicked && window.lumenOnPicked([]);");
         }
     }
 

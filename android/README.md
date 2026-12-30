@@ -10,6 +10,8 @@ aplikasi, sehingga pemutaran tetap **100% offline**.
 - Lagu disalin ke folder privat aplikasi; tombol **Kosongkan** membersihkan cache lagu.
 - Daftar putar + urutannya disimpan di `SharedPreferences`, jadi daftar tetap ada setelah aplikasi ditutup.
 - Tombol `#` di tiap lagu memunculkan dialog nomor untuk memindahkan urutan lagu tersebut.
+- Tombol jam (timer tidur) menghentikan pemutaran otomatis pada 5/15/30/60 menit.
+- Lagu dengan format tidak didukung dilewati otomatis agar aplikasi tidak berhenti menggantung.
 - Layar tetap menyala selama pemutaran, tombol kembali navigasi ke dalam halaman.
 - Tanpa izin `INTERNET` — tidak ada jaringan yang dipakai.
 

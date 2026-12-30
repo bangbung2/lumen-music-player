@@ -12,6 +12,7 @@
     play: $("btnPlay"), iconPlay: $("iconPlay"), iconPause: $("iconPause"),
     prev: $("btnPrev"), next: $("btnNext"),
     shuffle: $("btnShuffle"), repeat: $("btnRepeat"), repeatBadge: $("repeatBadge"),
+    timer: $("btnTimer"), timerBadge: $("timerBadge"),
     mute: $("btnMute"), iconVol: $("iconVol"), iconMute: $("iconMute"),
     volume: $("volume"),
     list: $("list"), count: $("plCount"), empty: $("empty"),
@@ -35,7 +36,10 @@
     shuffle: false,
     repeat: 0,           // 0 off · 1 all · 2 one
     lastVolume: 0.8,
+    timerMin: 0,        // menit; 0 = mati
+    timerHandle: null,
   };
+  const TIMER_STEPS = [0, 5, 15, 30, 60];
   const native = typeof window.LumenNative !== "undefined";
 
   /* ---------- helpers ---------- */
@@ -166,6 +170,7 @@
 
   function clearAll() {
     audio.pause();
+    cancelTimer();
     state.tracks.forEach((t) => { if (t.url && t.url.indexOf("blob:") === 0) URL.revokeObjectURL(t.url); });
     state.tracks = [];
     state.index = -1;
@@ -203,8 +208,9 @@
   /* ---------- playback ---------- */
   function playAt(i) {
     if (i < 0 || i >= state.tracks.length) return;
-    state.index = i;
     const t = state.tracks[i];
+    if (t.broken) { next(true); return; }
+    state.index = i;
     audio.src = t.url;
     audio.play().catch(() => {});
     el.title.textContent = t.name;
@@ -224,16 +230,19 @@
 
   function next(auto = false) {
     if (!state.tracks.length) return;
-    if (state.shuffle && state.tracks.length > 1) {
+    const valid = state.tracks.map((t, i) => (t.broken ? -1 : i)).filter((i) => i >= 0);
+    if (!valid.length) { audio.pause(); return; }
+    if (state.shuffle && valid.length > 1) {
       let n;
-      do { n = Math.floor(Math.random() * state.tracks.length); } while (n === state.index);
+      do { n = valid[Math.floor(Math.random() * valid.length)]; } while (n === state.index);
       playAt(n);
       return;
     }
-    if (state.index + 1 < state.tracks.length) playAt(state.index + 1);
-    else if (state.repeat === 1) playAt(0);
-    else if (!auto) playAt(0);
-    else audio.pause();
+    const forward = valid.filter((i) => i > state.index);
+    if (forward.length) { playAt(forward[0]); return; }
+    if (state.repeat === 1) { playAt(valid[0]); return; }
+    if (!auto) { playAt(valid[0]); return; }
+    audio.pause();
   }
 
   function prev() {
@@ -267,6 +276,40 @@
     if (state.repeat === 2) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
     next(true);
   });
+  audio.addEventListener("error", () => {
+    const t = state.tracks[state.index];
+    if (t) t.broken = true;
+    if (!state.tracks.some((x) => !x.broken)) {
+      audio.pause();
+      el.sub.textContent = "Tidak ada lagu yang bisa diputar di perangkat ini";
+      return;
+    }
+    el.sub.textContent = "Lagu ini tidak didukung, dilewati otomatis";
+    setTimeout(() => next(true), 500);
+  });
+
+  /* ---------- timer tidur ---------- */
+  function cancelTimer() {
+    if (state.timerHandle) { clearTimeout(state.timerHandle); state.timerHandle = null; }
+    state.timerMin = 0;
+    el.timerBadge.hidden = true;
+    el.timer.classList.remove("on");
+    el.timer.title = "Timer tidur: mati (T)";
+  }
+  function setSleepTimer(min) {
+    cancelTimer();
+    if (min <= 0) return;
+    state.timerMin = min;
+    el.timerBadge.textContent = min + "m";
+    el.timerBadge.hidden = false;
+    el.timer.classList.add("on");
+    el.timer.title = `Timer tidur: ${min} menit (T)`;
+    state.timerHandle = setTimeout(() => {
+      audio.pause();
+      cancelTimer();
+      el.sub.textContent = "Timer tidur selesai — pemutaran dihentikan";
+    }, min * 60 * 1000);
+  }
 
   /* ---------- controls ---------- */
   el.play.addEventListener("click", togglePlay);
@@ -283,6 +326,11 @@
     el.repeat.classList.toggle("on", state.repeat > 0);
     el.repeatBadge.hidden = state.repeat !== 2;
     el.repeat.title = ["Ulangi: mati (R)", "Ulangi: semua (R)", "Ulangi: satu (R)"][state.repeat];
+  });
+
+  el.timer.addEventListener("click", () => {
+    const idx = TIMER_STEPS.indexOf(state.timerMin);
+    setSleepTimer(TIMER_STEPS[(idx + 1) % TIMER_STEPS.length]);
   });
 
   el.seek.addEventListener("input", () => {
@@ -365,6 +413,7 @@
       case "ArrowLeft": prev(); break;
       case "KeyS": el.shuffle.click(); break;
       case "KeyR": el.repeat.click(); break;
+      case "KeyT": el.timer.click(); break;
       case "KeyM": el.mute.click(); break;
     }
   });
